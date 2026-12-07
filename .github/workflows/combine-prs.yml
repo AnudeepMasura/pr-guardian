@@ -102,7 +102,7 @@ jobs:
             core.setOutput('branches-python', (branches.python || []).join(' '));
             core.setOutput('branches-terraform', (branches.terraform || []).join(' '));
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
