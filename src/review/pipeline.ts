@@ -32,7 +32,8 @@ export async function runReviewPipeline(
 
   const baseLimitations: string[] = [
     'All AI findings represent potential issues and should be verified by a developer before applying changes.',
-    'Review scope is limited to changed diff hunks within configured file count, diff size, and token budgets.'
+    'Review scope is limited to changed diff hunks within configured file count, diff size, and token budgets.',
+    'An empty findings list is not proof that the pull request is safe; the model may miss defects.'
   ]
 
   if (filterResult.skippedFiles.length > 0) {

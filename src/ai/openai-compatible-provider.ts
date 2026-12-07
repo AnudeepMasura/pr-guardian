@@ -110,7 +110,17 @@ export class OpenAICompatibleProvider implements AIProvider {
               body.max_tokens = request.maxOutputTokens
             }
             if (request.jsonSchema) {
-              body.response_format = {type: 'json_object'}
+              body.response_format =
+                this.name === 'groq'
+                  ? {
+                      type: 'json_schema',
+                      json_schema: {
+                        name: 'pr_guardian_review',
+                        strict: false,
+                        schema: request.jsonSchema
+                      }
+                    }
+                  : {type: 'json_object'}
             }
 
             const res = await this.fetchFn(this.endpoint, {

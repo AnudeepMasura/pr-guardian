@@ -27,6 +27,8 @@ import {ReviewerResponseSchema} from '../src/types/review.js'
 
 describe('AI Provider Abstraction & Resilience', () => {
   test('provider factory initializes mock without API keys and requires only selected provider key', () => {
+    expect(resolveConfig().aiProvider).toBe('groq')
+    expect(resolveConfig().aiModel).toBe('openai/gpt-oss-120b')
     const mockConfig = resolveConfig({aiProvider: 'mock'})
     const mockProvider = createAIProvider(mockConfig, undefined, {
       geminiApiKey: '',
@@ -51,7 +53,7 @@ describe('AI Provider Abstraction & Resilience', () => {
       openrouterApiKey: ''
     })
     expect(groqProvider.name).toBe('groq')
-    expect(groqProvider.model).toBe('llama-3.3-70b-versatile')
+    expect(groqProvider.model).toBe('openai/gpt-oss-120b')
   })
 
   test('GeminiProvider sends structured schema and maps usage metadata', async () => {
@@ -193,6 +195,7 @@ describe('AI Provider Abstraction & Resilience', () => {
 
   test('OpenAICompatibleProvider handles Groq and OpenRouter endpoints and 429 retries', async () => {
     let attempt = 0
+    let groqRequestBody: Record<string, unknown> | undefined
     const mockFetch: typeof fetch = async (_input, _init) => {
       attempt += 1
       if (attempt === 1) {
@@ -201,6 +204,10 @@ describe('AI Provider Abstraction & Resilience', () => {
           headers: {'retry-after': '0'}
         })
       }
+      groqRequestBody = JSON.parse(String(_init?.body)) as Record<
+        string,
+        unknown
+      >
       return new Response(
         JSON.stringify({
           choices: [{message: {content: '{"summary":"ok","findings":[]}'}}],
@@ -213,7 +220,7 @@ describe('AI Provider Abstraction & Resilience', () => {
     const groq = new OpenAICompatibleProvider({
       provider: 'groq',
       apiKey: 'gsk_test_12345678901234567890',
-      model: 'llama-3.3-70b-versatile',
+      model: 'openai/gpt-oss-120b',
       timeoutMs: 5000,
       maxRetries: 2,
       temperature: 0.1,
@@ -230,6 +237,14 @@ describe('AI Provider Abstraction & Resilience', () => {
     )
     expect(structured.data.summary).toBe('ok')
     expect(attempt).toBe(2)
+    expect(groqRequestBody?.response_format).toEqual({
+      type: 'json_schema',
+      json_schema: {
+        name: 'pr_guardian_review',
+        strict: false,
+        schema: {type: 'object'}
+      }
+    })
 
     const openRouterCalls: Array<{
       url: string

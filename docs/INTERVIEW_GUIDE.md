@@ -4,15 +4,19 @@ This guide summarizes the actual engineering decisions, trade-offs, and implemen
 
 ## 1. Project Pitch (30-Second Summary)
 
-> "PR Guardian is a TypeScript/Node.js 24 GitHub Action and CLI tool that automates pull request reviews using Google Gemini (with Groq, OpenRouter, and offline Mock providers). Unlike naive LLM wrappers that dump raw text comments, PR Guardian parses unified diff hunks to validate line numbers, runs specialized Bug, Security, Performance, and Code Quality passes with Zod-enforced structured JSON, deduplicates findings, computes a deterministic 0–100 heuristic risk score, and publishes idempotent Markdown reports and inline GitHub suggestions."
+> "PR Guardian is a TypeScript/Node.js 24 GitHub Action and CLI tool that reviews pull requests using Groq by default, with Gemini, OpenRouter, and offline Mock providers. It parses unified diff hunks to validate line numbers, uses structured JSON Schema output plus Zod validation, deduplicates findings, computes a deterministic 0–100 risk score, and publishes Markdown reports and inline suggestions."
 
 ## 2. Inherited Codebase vs. New Engineering
 
 - **Inherited from `x86nick/openai-pr-reviewer`:** Basic GitHub Action structure (`action.yml` + `ncc` bundling to `dist/index.js`), `PathFilter` glob concept, comment-tag replacement idea, and interactive review thread support.
 - **Problems Identified in Baseline:** EOL `node16` runtime, paid-only legacy `chatgpt` package, Jest 27 vs `@jest/globals` 29 mismatch, fragile `@dqbd/tiktoken` WASM dependency, naive regex hunk parser failing on single-line hunks, unvalidated inline line numbers causing GitHub 422 failures, missing `await` on PR description update, unsafe `pull_request_target` fork recommendations in docs, and zero real unit/integration tests.
-- **What I Built:** Modernized to Node 24 + TS 5.9 + Jest 29 + ESLint 10; built the multi-provider AI abstraction (`@google/genai`, OpenAI-compatible HTTP client, deterministic `MockAIProvider`); built bounded retries, timeouts, and request budgets; implemented specialized reviewers + `quick`/`deep` modes + finding deduplication + deterministic risk scoring + Markdown report + artifact export + 24 automated tests.
+- **What I Built:** Modernized to Node 24 + TS 5.9 + Jest 29 + ESLint 10; built the multi-provider AI abstraction (`@google/genai`, Groq/OpenRouter HTTP client, deterministic `MockAIProvider`); added Groq JSON Schema mode, bounded retries, timeouts, and request budgets; implemented specialized reviewers + `quick`/`deep` modes + finding deduplication + deterministic risk scoring + Markdown report + artifact export + 34 automated tests.
 
 ## 3. Key Architecture & Design Decisions
+
+### Observed Live Review Limitation
+
+- The latest recorded quick-mode run on Groq `openai/gpt-oss-120b` returned 6 valid findings and risk 65/100 (High): JWT fallback, SQL injection, uncaught token verification, order-loop off-by-one, missing user-row guard, and missing profile guard. It had no clear false positives, while missing fixture DOM XSS, N+1 fetching, quadratic lookup, and code-quality issues. An earlier run returned zero findings. These observations do not establish model accuracy; human review remains necessary.
 
 ### Why a Provider Abstraction + Zod Validation?
 - **Problem:** Coupling directly to one SDK (`chatgpt`) made testing impossible without API keys and locked users into paid OpenAI billing.
