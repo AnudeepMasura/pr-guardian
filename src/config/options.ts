@@ -12,7 +12,7 @@ import {
 
 export const DEFAULT_MODELS: Record<AIProviderName, string> = {
   gemini: 'gemini-4-hydrogen',
-  groq: 'llama-3.3-70b-versatile',
+  groq: 'openai/gpt-oss-120b',
   openrouter: 'meta-llama/llama-3.3-70b-instruct:free',
   mock: 'mock-pr-guardian-v1'
 }
@@ -59,7 +59,7 @@ export interface EnabledReviewers {
 
 export const ConfigSchema = z.object({
   debug: z.boolean().default(false),
-  aiProvider: z.enum(AI_PROVIDERS).default('gemini'),
+  aiProvider: z.enum(AI_PROVIDERS).default('groq'),
   aiModel: z.string().min(1).optional(),
   reviewMode: z.enum(REVIEW_MODES).default('quick'),
   maxFiles: z.number().int().default(25),
@@ -225,7 +225,7 @@ export function loadConfigFromEnvironment(): PRGuardianConfig {
   const aiProvider = parseStringInput(
     'ai_provider',
     'AI_PROVIDER',
-    'gemini'
+    'groq'
   ).toLowerCase() as AIProviderName
 
   const aiModelInput =

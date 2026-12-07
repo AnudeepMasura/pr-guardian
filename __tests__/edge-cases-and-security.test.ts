@@ -14,10 +14,7 @@ import {
 } from '../src/prompts/prompt-builder.js'
 import {formatInlineFindingComment} from '../src/report/markdown-report.js'
 import {runReviewPipeline} from '../src/review/pipeline.js'
-import {
-  PullRequestInput,
-  ReviewerResponseSchema
-} from '../src/types/review.js'
+import {PullRequestInput, ReviewerResponseSchema} from '../src/types/review.js'
 
 describe('Edge Cases, Invalid AI Responses, Exhausted Budgets & Security', () => {
   test('GeminiProvider throws StructuredOutputError on invalid schema or malformed JSON, and handles numeric status errors', async () => {
@@ -57,7 +54,10 @@ describe('Edge Cases, Invalid AI Responses, Exhausted Budgets & Security', () =>
     })
 
     await expect(
-      emptyResponseProvider.generateText({systemInstruction: 'sys', prompt: 'hi'})
+      emptyResponseProvider.generateText({
+        systemInstruction: 'sys',
+        prompt: 'hi'
+      })
     ).rejects.toThrow(AIProviderError)
 
     let numericCalls = 0
@@ -81,7 +81,10 @@ describe('Edge Cases, Invalid AI Responses, Exhausted Budgets & Security', () =>
     })
 
     await expect(
-      numericStatusProvider.generateText({systemInstruction: 'sys', prompt: 'hi'})
+      numericStatusProvider.generateText({
+        systemInstruction: 'sys',
+        prompt: 'hi'
+      })
     ).rejects.toThrow(/authentication failed/i)
     expect(numericCalls).toBe(1)
   })
@@ -96,7 +99,7 @@ describe('Edge Cases, Invalid AI Responses, Exhausted Budgets & Security', () =>
     const provider = new OpenAICompatibleProvider({
       provider: 'groq',
       apiKey: 'gsk_test_12345678901234567890',
-      model: 'llama-3.3-70b-versatile',
+      model: 'openai/gpt-oss-120b',
       timeoutMs: 5000,
       maxRetries: 0,
       temperature: 0.1,
@@ -287,4 +290,3 @@ describe('Edge Cases, Invalid AI Responses, Exhausted Budgets & Security', () =>
     expect(() => resolveConfig({riskThreshold: 150})).toThrow()
   })
 })
-

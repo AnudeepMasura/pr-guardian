@@ -5,9 +5,9 @@
 - **Minimal Token Permissions:** `.github/workflows/pr-guardian.yml` requests only:
   - `contents: read`
   - `pull-requests: write`
-- **No Untrusted Code Execution:** PR Guardian fetches changed files and diffs via the GitHub REST API (`pulls.listFiles`). It never runs `npm install`, build scripts, or tests from untrusted pull request branches inside a workflow that holds AI API secrets.
+- **No Untrusted Code Execution:** The review workflow explicitly checks out `github.event.pull_request.base.sha` (not the PR merge ref), disables persisted checkout credentials, and analyzes changed files through the GitHub REST API (`pulls.listFiles`). It never runs build scripts or tests from untrusted pull request branches inside a workflow that holds AI API secrets.
 - **Safe Fork Handling:** The workflow runs on `pull_request` (not `pull_request_target`) and skips fork PRs when secrets are unavailable (`github.event.pull_request.head.repo.fork == false`), preventing classic `pull_request_target` secret-exfiltration ("pwn request") vulnerabilities.
-- **Action Pinning & Updates:** Workflows use modern `actions/checkout@v4`, `actions/setup-node@v4`, `actions/upload-artifact@v4`, and `actions/github-script@v7`, avoiding script injection by reading values from `process.env` rather than interpolating `${{ ... }}` directly inside JavaScript or shell strings.
+- **Action Versions & Updates:** Workflows use version tags for `actions/checkout`, `actions/setup-node`, `actions/upload-artifact`, and `actions/github-script`; Dependabot checks for updates daily. Workflow scripts pass event input through environment variables rather than interpolating `${{ ... }}` directly inside JavaScript or shell strings. These tags are not pinned to immutable commit SHAs.
 
 ## 2. Prompt Injection Defenses
 
@@ -27,7 +27,7 @@ Pull request titles, descriptions, filenames, source diffs, and review comments 
 
 ## 4. Credential & Log Hygiene
 
-- Only the active provider's key is read from environment variables (`GEMINI_API_KEY`, `GROQ_API_KEY`, or `OPENROUTER_API_KEY`).
+- Only the selected provider's key is required and sent to that provider (`GEMINI_API_KEY`, `GROQ_API_KEY`, or `OPENROUTER_API_KEY`).
 - `redactSecrets()` in `src/utils/logger.ts` masks Gemini (`AIza...`), Groq (`gsk_...`), OpenRouter (`sk-or-v1-...`), OpenAI-style (`sk-...`), GitHub (`ghp_...`, `ghs_...`, etc.), and `Bearer` tokens before logging.
 - `.gitignore` excludes `.env`, `.env.*` (except `.env.example`), and `.secrets`.
 

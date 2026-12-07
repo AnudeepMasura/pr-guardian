@@ -10,11 +10,11 @@ inputs:
     description: 'GitHub token for PR API access (defaults to GITHUB_TOKEN env var)'
   ai_provider:
     required: false
-    description: 'AI provider to use: gemini (default), groq, openrouter, or mock'
-    default: 'gemini'
+    description: 'AI provider to use: groq (default), gemini, openrouter, or mock'
+    default: 'groq'
   ai_model:
     required: false
-    description: 'Model ID for the selected AI provider (defaults to provider free-tier default)'
+    description: 'Model ID for the selected AI provider (defaults to provider default)'
     default: ''
   review_mode:
     required: false

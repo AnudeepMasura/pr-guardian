@@ -2,8 +2,9 @@ import 'dotenv/config'
 import * as fs from 'node:fs/promises'
 import * as path from 'node:path'
 import {createAIProvider} from '../ai/provider-factory.js'
-import {resolveConfig} from '../config/options.js'
+import {loadConfigFromEnvironment, resolveConfig} from '../config/options.js'
 import {generateMarkdownReport} from '../report/markdown-report.js'
+import {resolveDemoReportPath} from './report-path.js'
 import {runReviewPipeline} from '../review/pipeline.js'
 import {AIProviderName, PullRequestInput, ReviewMode} from '../types/review.js'
 import {createLogger} from '../utils/logger.js'
@@ -41,7 +42,11 @@ function parseArgs(argv: string[]): DemoCliArgs {
   return {
     fixturePath:
       args.fixture || path.join('fixtures', 'sample-pr', 'sample-pr.json'),
-    outputPath: args.output || 'pr-guardian-demo-report.md',
+    outputPath: resolveDemoReportPath(
+      provider,
+      args.output,
+      process.env.REPORT_OUTPUT_PATH
+    ),
     provider,
     mode,
     model: args.model || process.env.AI_MODEL || undefined
@@ -57,6 +62,7 @@ async function main(): Promise<void> {
   const prInput = JSON.parse(raw) as PullRequestInput
 
   const config = resolveConfig({
+    ...loadConfigFromEnvironment(),
     aiProvider: cli.provider,
     aiModel: cli.model,
     reviewMode: cli.mode,

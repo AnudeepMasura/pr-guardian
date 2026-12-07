@@ -1,6 +1,8 @@
 import {describe, expect, test} from '@jest/globals'
-import {interpolateTemplate} from '../src/config/options.js'
+import {readFileSync} from 'node:fs'
+import {interpolateTemplate, resolveConfig} from '../src/config/options.js'
 import {parsePullRequestFile} from '../src/diff/diff-parser.js'
+import {filterPullRequestFiles} from '../src/diff/file-filter.js'
 import {
   buildSystemGuardrail,
   buildUntrustedContextBlock
@@ -10,10 +12,55 @@ import {
   generateMarkdownReport
 } from '../src/report/markdown-report.js'
 import {calculateRiskScore} from '../src/scoring/risk-scorer.js'
-import {ReviewReport} from '../src/types/review.js'
+import {PullRequestInput, ReviewReport} from '../src/types/review.js'
 import {redactSecrets} from '../src/utils/logger.js'
 
 describe('Prompt Construction, Secret Redaction & Report Generation', () => {
+  test('sample PR changed code, paths, and comment lines reach model context', () => {
+    const fixture = JSON.parse(
+      readFileSync('fixtures/sample-pr/sample-pr.json', 'utf8')
+    ) as PullRequestInput
+    const filtered = filterPullRequestFiles(fixture.files, resolveConfig())
+    const context = buildUntrustedContextBlock(
+      fixture,
+      filtered.analyzedFiles,
+      12000
+    )
+
+    expect(filtered.analyzedFiles.map(file => file.filename)).toEqual([
+      'src/api/userController.ts',
+      'src/services/orderProcessor.ts',
+      'src/ui/profileBanner.ts'
+    ])
+    expect(context.includedFiles).toEqual(
+      filtered.analyzedFiles.map(file => file.filename)
+    )
+    expect(context.truncated).toBe(false)
+    expect(context.context).toContain(
+      "SELECT id, email, profile FROM users WHERE email = '${email}'"
+    )
+    expect(context.context).toContain('i <= orders.length')
+    expect(context.context).toContain('el.innerHTML')
+    expect(context.context).toContain('path="src/api/userController.ts"')
+    const controller = filtered.analyzedFiles[0]
+    const queryHunk = controller.hunks.find(hunk =>
+      hunk.patch.includes('const query = `SELECT id, email, profile FROM users')
+    )
+    expect(queryHunk).toBeDefined()
+    const addedLines = queryHunk!.patch
+      .split(/\r?\n/)
+      .filter(line => line.startsWith('+'))
+    const sqlLineOffset = addedLines.findIndex(line =>
+      line.includes('const query = `SELECT id, email, profile FROM users')
+    )
+    const sqlLineNumber = queryHunk!.addedLines[sqlLineOffset]
+    expect(controller.addedLines.has(sqlLineNumber)).toBe(true)
+    expect(context.context).toContain(
+      `valid_lines="${Array.from(controller.validCommentLines).join(',')}"`
+    )
+    expect(context.context).toContain(`,${sqlLineNumber},`)
+  })
+
   test('buildUntrustedContextBlock isolates untrusted content and enforces token budgets', () => {
     const file1 = parsePullRequestFile({
       filename: 'src/test.ts',
@@ -48,6 +95,8 @@ describe('Prompt Construction, Secret Redaction & Report Generation', () => {
 
     const guardrail = buildSystemGuardrail('Base system prompt')
     expect(guardrail).toContain('untrusted data')
+    expect(guardrail).toContain('suppress a concrete issue merely')
+    expect(guardrail).toContain('Set confidence according to the evidence')
   })
 
   test('interpolateTemplate safely handles special $ replacement patterns', () => {
@@ -126,6 +175,9 @@ describe('Prompt Construction, Secret Redaction & Report Generation', () => {
     expect(md).toContain('Suggested Fixes')
     expect(md).toContain('Recommended Next Steps')
     expect(md).toContain('Review Limitations')
+
+    const mockMd = generateMarkdownReport({...baseReport, provider: 'mock'})
+    expect(mockMd).toContain('Synthetic deterministic Mock output')
 
     const partialMd = generateMarkdownReport({
       ...baseReport,

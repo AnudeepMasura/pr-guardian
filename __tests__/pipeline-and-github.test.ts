@@ -125,6 +125,9 @@ describe('End-to-End Review Pipeline & Mocked GitHub Integration', () => {
     expect(quickReport.findings.length).toBeGreaterThanOrEqual(7)
     expect(quickReport.risk.score).toBeGreaterThan(75)
     expect(quickReport.risk.classification).toBe('Critical')
+    expect(quickReport.limitations).toContain(
+      'An empty findings list is not proof that the pull request is safe; the model may miss defects.'
+    )
 
     const deepReport = await runReviewPipeline(
       samplePr,

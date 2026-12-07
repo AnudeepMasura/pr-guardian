@@ -54,7 +54,10 @@ function mapFileStatus(status: string): PullRequestFile['status'] {
 }
 
 function isInsideDirectory(targetPath: string, parentDir: string): boolean {
-  const relative = path.relative(path.resolve(parentDir), path.resolve(targetPath))
+  const relative = path.relative(
+    path.resolve(parentDir),
+    path.resolve(targetPath)
+  )
   return (
     relative === '' ||
     (!relative.startsWith('..') && !path.isAbsolute(relative))

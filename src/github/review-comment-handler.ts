@@ -111,10 +111,11 @@ export async function handlePullRequestReviewComment(
     Math.floor(config.maxTokensPerRequest * 0.25)
   )
 
-  const author = sanitizeUntrustedText(comment.user?.login ?? 'reviewer').replace(
-    /[^a-zA-Z0-9_-]/g,
-    ''
-  ) || 'reviewer'
+  const author =
+    sanitizeUntrustedText(comment.user?.login ?? 'reviewer').replace(
+      /[^a-zA-Z0-9_-]/g,
+      ''
+    ) || 'reviewer'
   const safePath = sanitizeUntrustedText(comment.path).replace(/"/g, '&quot;')
   const systemInstruction = `${buildSystemGuardrail(config.systemMessage)}
 

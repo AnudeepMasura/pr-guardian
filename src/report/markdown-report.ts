@@ -184,6 +184,7 @@ ${STATUS_BADGES[report.status]} — ${report.statusReason}
 
 - **Pull Request:** #${report.prNumber} — ${report.prTitle}
 - **Provider / Model:** \`${report.provider}\` / \`${report.model}\` (\`${report.mode}\` mode)
+${report.provider === 'mock' ? '- **Report Type:** Synthetic deterministic Mock output; this is not a model-generated review.\n' : ''}- **Review Status:** \`${report.status}\`
 - **AI Requests Used:** ${report.requestsUsed} / ${report.requestBudget}
 - **Generated At:** ${report.generatedAt}
 
