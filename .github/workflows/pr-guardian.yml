@@ -1,0 +1,55 @@
+name: PR Guardian Review
+
+permissions:
+  contents: read
+  pull-requests: write
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+  pull_request_review_comment:
+    types: [created]
+
+concurrency:
+  group: >-
+    ${{ github.repository }}-${{ github.event.pull_request.number || github.sha }}-${{ github.workflow }}-${{ github.event_name == 'pull_request_review_comment' && 'pr_comment' || 'pr' }}
+  cancel-in-progress: ${{ github.event_name != 'pull_request_review_comment' }}
+
+jobs:
+  review:
+    name: AI Code Review & Risk Analysis
+    runs-on: ubuntu-latest
+    # Fork PRs do not receive repository secrets on pull_request events; skip gracefully if GEMINI_API_KEY is unavailable.
+    if: ${{ github.event.pull_request.head.repo.fork == false }}
+    steps:
+      - name: Checkout repository (base ref only, no untrusted PR code executed)
+        uses: actions/checkout@v4
+        with:
+          submodules: false
+
+      - name: Run PR Guardian
+        id: guardian
+        uses: ./
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        with:
+          ai_provider: gemini
+          review_mode: quick
+          max_files: '25'
+          max_diff_size: '60000'
+          max_ai_requests: '6'
+          min_severity: low
+          risk_threshold: '75'
+          fail_on_risk_threshold: 'false'
+          report_output_path: pr-guardian-report.md
+          debug: 'false'
+
+      - name: Upload PR Guardian Markdown Report
+        if: always() && hashFiles('pr-guardian-report.md') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: pr-guardian-report
+          path: pr-guardian-report.md
+          retention-days: 14
+

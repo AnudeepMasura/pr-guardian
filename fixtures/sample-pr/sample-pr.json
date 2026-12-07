@@ -1,0 +1,48 @@
+{
+  "number": 42,
+  "title": "feat: add user lookup endpoint, order batch processor, and profile banner",
+  "description": "Adds a new user search endpoint, batch order enrichment service, and user greeting banner helper.\n\nNote: This is a sample PR fixture with intentional bugs, security issues, performance bottlenecks, and code quality issues for PR Guardian demonstrations and tests.",
+  "baseSha": "abc123base",
+  "headSha": "def456head",
+  "author": "demo-contributor",
+  "files": [
+    {
+      "filename": "src/api/userController.ts",
+      "status": "added",
+      "additions": 28,
+      "deletions": 0,
+      "patch": "@@ -0,0 +1,28 @@\n+import { db } from '../db/client'\n+import jwt from 'jsonwebtoken'\n+\n+const JWT_SECRET = process.env.JWT_SECRET || 'hardcoded-fallback-secret-9876'\n+\n+export async function getUserProfile(req: { query: { email?: string }; headers: { authorization?: string } }) {\n+  const token = req.headers.authorization?.replace('Bearer ', '')\n+  const decoded = jwt.verify(token || '', JWT_SECRET) as { role?: string }\n+  if (!decoded) {\n+    return { status: 401, body: { error: 'Unauthorized' } }\n+  }\n+\n+  const email = req.query.email || ''\n+  const query = `SELECT id, email, profile FROM users WHERE email = '${email}'`\n+  const rows = await db.rawQuery(query)\n+  const user = rows[0]\n+\n+  return {\n+    status: 200,\n+    body: {\n+      id: user.id,\n+      email: user.email,\n+      avatar: user.profile.avatarUrl\n+    }\n+  }\n+}\n",
+      "content": "import { db } from '../db/client'\nimport jwt from 'jsonwebtoken'\n\nconst JWT_SECRET = process.env.JWT_SECRET || 'hardcoded-fallback-secret-9876'\n\nexport async function getUserProfile(req: { query: { email?: string }; headers: { authorization?: string } }) {\n  const token = req.headers.authorization?.replace('Bearer ', '')\n  const decoded = jwt.verify(token || '', JWT_SECRET) as { role?: string }\n  if (!decoded) {\n    return { status: 401, body: { error: 'Unauthorized' } }\n  }\n\n  const email = req.query.email || ''\n  const query = `SELECT id, email, profile FROM users WHERE email = '${email}'`\n  const rows = await db.rawQuery(query)\n  const user = rows[0]\n\n  return {\n    status: 200,\n    body: {\n      id: user.id,\n      email: user.email,\n      avatar: user.profile.avatarUrl\n    }\n  }\n}\n"
+    },
+    {
+      "filename": "src/services/orderProcessor.ts",
+      "status": "modified",
+      "additions": 24,
+      "deletions": 2,
+      "patch": "@@ -10,8 +10,30 @@ export interface Order {\n   total: number\n   discountPercent?: number\n }\n \n-export function calculateOrderTotal(order: Order): number {\n-  return order.total\n+export async function enrichAndPriceOrders(\n+  orders: Order[],\n+  catalog: Array<{ id: string; taxRate: number }>,\n+  db: { fetchItems: (orderId: string) => Promise<Array<{ productId: string; price: number }>> }\n+): Promise<Array<{ id: string; finalTotal: number }>> {\n+  const results = []\n+  for (let i = 0; i <= orders.length; i++) {\n+    const order = orders[i]\n+    const items = await db.fetchItems(order.id)\n+    let subtotal = 0\n+    for (const item of items) {\n+      const product = catalog.find(p => p.id === item.productId)\n+      const tax = product ? product.taxRate : 0\n+      subtotal += item.price * (1 + tax)\n+    }\n+    const discount = order.discountPercent ?? 0\n+    const finalTotal = subtotal - subtotal * (discount / 100)\n+    results.push({ id: order.id, finalTotal })\n+  }\n+  return results\n }\n",
+      "content": "export interface Order {\n  id: string\n  total: number\n  discountPercent?: number\n}\n\nexport async function enrichAndPriceOrders(\n  orders: Order[],\n  catalog: Array<{ id: string; taxRate: number }>,\n  db: { fetchItems: (orderId: string) => Promise<Array<{ productId: string; price: number }>> }\n): Promise<Array<{ id: string; finalTotal: number }>> {\n  const results = []\n  for (let i = 0; i <= orders.length; i++) {\n    const order = orders[i]\n    const items = await db.fetchItems(order.id)\n    let subtotal = 0\n    for (const item of items) {\n      const product = catalog.find(p => p.id === item.productId)\n      const tax = product ? product.taxRate : 0\n      subtotal += item.price * (1 + tax)\n    }\n    const discount = order.discountPercent ?? 0\n    const finalTotal = subtotal - subtotal * (discount / 100)\n    results.push({ id: order.id, finalTotal })\n  }\n  return results\n}\n"
+    },
+    {
+      "filename": "src/ui/profileBanner.ts",
+      "status": "added",
+      "additions": 14,
+      "deletions": 0,
+      "patch": "@@ -0,0 +1,14 @@\n+export function renderBanner(el: HTMLElement, d: { n?: string; r?: string; a?: boolean }) {\n+  if (d) {\n+    if (d.a) {\n+      if (d.r === 'admin') {\n+        el.innerHTML = `<div class=\"banner\">Welcome Admin ${d.n}</div>`\n+      } else {\n+        el.innerHTML = `<div class=\"banner\">Welcome ${d.n}</div>`\n+      }\n+    }\n+  }\n+}\n",
+      "content": "export function renderBanner(el: HTMLElement, d: { n?: string; r?: string; a?: boolean }) {\n  if (d) {\n    if (d.a) {\n      if (d.r === 'admin') {\n        el.innerHTML = `<div class=\"banner\">Welcome Admin ${d.n}</div>`\n      } else {\n        el.innerHTML = `<div class=\"banner\">Welcome ${d.n}</div>`\n      }\n    }\n  }\n}\n"
+    },
+    {
+      "filename": "package-lock.json",
+      "status": "modified",
+      "additions": 150,
+      "deletions": 120,
+      "patch": "@@ -1,3 +1,3 @@\n {\n-  \"version\": \"1.0.0\"\n+  \"version\": \"1.0.1\"\n }\n"
+    },
+    {
+      "filename": "assets/logo.png",
+      "status": "added",
+      "additions": 0,
+      "deletions": 0
+    }
+  ]
+}
+

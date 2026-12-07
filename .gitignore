@@ -67,7 +67,12 @@ typings/
 
 # dotenv environment variables file
 .env
-.env.test
+.env.*
+!.env.example
+
+# Generated local demo reports
+pr-guardian-report.md
+pr-guardian-demo-report.md
 
 # parcel-bundler cache (https://parceljs.org/)
 .cache
