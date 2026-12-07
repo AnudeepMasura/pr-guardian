@@ -23,7 +23,7 @@ jobs:
     if: ${{ github.event.pull_request.head.repo.fork == false }}
     steps:
       - name: Checkout repository (base ref only, no untrusted PR code executed)
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: ${{ github.event.pull_request.base.sha }}
           submodules: false
